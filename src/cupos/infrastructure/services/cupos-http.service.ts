@@ -17,4 +17,16 @@ export class CuposHttpService extends CuposServicePort {
   candidatos(cupoId: number, limite?: number): Promise<Json> {
     return this.agenda.get<Json>(`/api/v1/cupos/${cupoId}/candidatos`, { limite });
   }
+
+  ofrecer(cupoId: number, usuarioId: string): Promise<Json> {
+    return this.agenda.post<Json>(`/api/v1/cupos/${cupoId}/ofertas`, { usuarioId });
+  }
+
+  historialOfertas(cupoId: number): Promise<Json[]> {
+    return this.agenda.get<Json[]>(`/api/v1/cupos/${cupoId}/ofertas`);
+  }
+
+  registrarRespuesta(ofertaId: number, datos: { respuesta: string; usuarioId: string }): Promise<Json> {
+    return this.agenda.post<Json>(`/api/v1/ofertas/${ofertaId}/respuesta`, datos);
+  }
 }
