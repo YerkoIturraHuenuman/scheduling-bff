@@ -8,6 +8,7 @@ import { AgendaModule } from './agenda/agenda.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
 import { CuposModule } from './cupos/cupos.module';
 import { PanelModule } from './panel/panel.module';
+import { RecordatoriosModule } from './recordatorios/recordatorios.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { HttpModule } from './shared/infrastructure/http/http.module';
@@ -41,6 +42,7 @@ import { HttpModule } from './shared/infrastructure/http/http.module';
     AgendaModule,
     CuposModule,
     PanelModule,
+    RecordatoriosModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
