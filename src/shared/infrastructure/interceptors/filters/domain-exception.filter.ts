@@ -30,6 +30,12 @@ export class DomainExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    const dominio = exception as { kind?: string; code?: string; message?: string };
+    if (dominio?.kind === 'forbidden') {
+      res.status(HttpStatus.FORBIDDEN).json({ statusCode: 403, code: dominio.code, message: dominio.message });
+      return;
+    }
+
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
