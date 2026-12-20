@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { LoggerModule } from 'nestjs-pino';
 import { AgendaModule } from './agenda/agenda.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
+import { CuposModule } from './cupos/cupos.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { HttpModule } from './shared/infrastructure/http/http.module';
@@ -37,6 +38,7 @@ import { HttpModule } from './shared/infrastructure/http/http.module';
     SharedModule,
     CatalogosModule,
     AgendaModule,
+    CuposModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
