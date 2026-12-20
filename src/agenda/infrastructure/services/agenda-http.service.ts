@@ -14,6 +14,10 @@ export class AgendaHttpService extends AgendaServicePort {
     return this.agenda.get<Json>('/api/v1/agenda', filtro);
   }
 
+  cuposAbiertos(centroId: string): Promise<Json[]> {
+    return this.agenda.get<Json[]>('/api/v1/cupos', { centroId, estado: 'abierto' });
+  }
+
   cambiarEstado(citaId: string, cambio: { estado: string; usuarioId: string }): Promise<Json> {
     return this.agenda.patch<Json>(`/api/v1/citas/${encodeURIComponent(citaId)}/estado`, cambio);
   }
