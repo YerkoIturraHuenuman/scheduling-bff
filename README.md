@@ -1,6 +1,6 @@
 # scheduling-bff
 
-| | Dev | Contenedor |
+| | Desarrollo | Contenedor |
 |---|---|---|
 | Puerto | 3003 | 4002 |
 
@@ -8,7 +8,7 @@
 
 Requisitos: Node 24 y pnpm.
 
-**Primera vez.** Crea `.env` y genera las claves de sesión:
+**Primera vez.** Crea el `.env` y genera las claves de sesión:
 
 ```bash
 pnpm install
@@ -16,7 +16,7 @@ pnpm bootstrap
 pnpm keys
 ```
 
-`pnpm keys` genera un par Ed25519: guarda `JWT_PRIVATE_KEY` en el `.env` de este repo y `JWT_PUBLIC_KEY` en los de `../scheduling-service` y `../notifications-service`. Esos dos repos deben tener su `.env` creado (`pnpm bootstrap`).
+`pnpm keys` genera un par de claves Ed25519. Guarda `JWT_PRIVATE_KEY` en el `.env` de este repo y `JWT_PUBLIC_KEY` en el `.env` de `../scheduling-service` y de `../notifications-service`. Esos dos repos deben tener su `.env` creado antes (`pnpm bootstrap` en cada uno).
 
 **Desde la segunda vez:**
 
@@ -28,16 +28,17 @@ pnpm dev
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm dev` | `nest start --watch` |
-| `pnpm build` / `pnpm start` | Compila a `dist/` y lo ejecuta |
-| `pnpm lint` | Revisa tipos (`tsc --noEmit`) |
+| `pnpm dev` | Arranca en modo watch (`nest start --watch`) |
+| `pnpm build` | Compila a `dist/` |
+| `pnpm start` | Ejecuta lo compilado en `dist/` |
+| `pnpm lint` | Revisa los tipos (`tsc --noEmit`) |
 | `pnpm test` | Pruebas unitarias con cobertura (mínimo 80 %) |
 | `pnpm test:e2e` | Pruebas e2e con los servicios simulados |
-| `pnpm keys` | Genera y reparte las claves de sesión |
+| `pnpm keys` | Genera las claves de sesión y las reparte a los tres repos |
 
 ## Ejecutar con Docker
 
-Alternativa a `pnpm dev`: el BFF corre en un contenedor, sin usar Node local. Queda en el puerto 4002.
+Alternativa a `pnpm dev`: el BFF corre en un contenedor, sin usar Node local, en el puerto 4002.
 
 ```bash
 docker compose up --build
@@ -45,34 +46,49 @@ docker compose up --build
 
 ## Variables de entorno
 
-Se validan al arrancar (`.env.example` trae todas). Docs en `/docs` con `SWAGGER_ENABLED=true`.
+Se validan al arrancar. `.env.example` trae todas.
 
-| Variable | Para qué |
+| Variable | Para qué sirve |
 |---|---|
-| `PORT`, `NODE_ENV`, `LOG_LEVEL` | servidor y nivel de logs |
-| `CORS_ORIGINS` | orígenes permitidos, separados por coma |
-| `CORE_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL` | dirección de los dos servicios |
-| `UPSTREAM_TIMEOUT_MS`, `UPSTREAM_RETRIES` | tiempo límite y reintentos; las lecturas reintentan, las escrituras nunca |
-| `JWT_PRIVATE_KEY`, `JWT_KEY_ID` | firma del token |
-| `JWT_TTL_SECONDS` | vida del token (por defecto 1800) |
-| `SWAGGER_ENABLED` | publica `/docs` |
+| `PORT`, `NODE_ENV`, `LOG_LEVEL` | Puerto, entorno y nivel de logs |
+| `CORS_ORIGINS` | Orígenes permitidos, separados por coma |
+| `CORE_SERVICE_URL` | Dirección de `scheduling-service` |
+| `NOTIFICATIONS_SERVICE_URL` | Dirección de `notifications-service` |
+| `UPSTREAM_TIMEOUT_MS` | Tiempo máximo de espera por cada llamada a un servicio |
+| `UPSTREAM_RETRIES` | Reintentos de las lecturas (`GET`) cuando un servicio falla |
+| `JWT_PRIVATE_KEY`, `JWT_KEY_ID` | Clave y identificador con que se firma el token |
+| `JWT_TTL_SECONDS` | Vida del token en segundos (por defecto 1800) |
+| `SWAGGER_ENABLED` | Publica la documentación en `/docs` |
 
 ## Autenticación
 
-1. `GET /api/v1/auth/users` (pública): nombre y rol del personal, sin datos de acceso.
-2. `POST /api/v1/auth/session {userId, code}` (pública, 10 intentos por minuto): el núcleo comprueba el código contra su hash y el BFF devuelve `{ token, expiresIn, user }`. El token es un JWT EdDSA con `sub`, `name`, `role` y `centerId`.
-3. `POST /api/v1/auth/refresh` (con token vigente): entrega un token nuevo y vuelve a leer el usuario; si venció, 401.
-4. Las demás rutas piden `Authorization: Bearer`. Quién actúa y la restricción del panel salen del token, no de la petición.
+1. `GET /api/v1/auth/users` (pública): devuelve el nombre y el rol del personal, sin datos de acceso.
+2. `POST /api/v1/auth/session` con `{ userId, code }` (pública, máximo 10 intentos por minuto): el núcleo compara el código con su hash y el BFF responde `{ token, expiresIn, user }`. El token es un JWT EdDSA con `sub`, `name`, `role` y `centerId`.
+3. `POST /api/v1/auth/refresh` (con token vigente): entrega un token nuevo y vuelve a leer al usuario. Si el token venció, responde 401.
+4. El resto de las rutas exige el encabezado `Authorization: Bearer <token>`. Quién actúa y si puede ver el panel de jefatura se deduce del token, no de lo que envíe el cliente.
 
-Hacia los otros servicios reenvía el mismo token del usuario. Para listar el personal y validar el código antes del login firma un token de servicio de 60 s (`role: service`), aceptado solo en esas dos rutas. El BFF guarda la clave privada; los otros servicios solo la pública.
+Hacia `scheduling-service` y `notifications-service` el BFF reenvía el mismo token del usuario. Solo para listar al personal y validar el código antes del login firma un token de servicio de 60 segundos (`role: service`), que esos servicios aceptan únicamente en esas dos rutas. La clave privada vive solo en el BFF; los otros servicios tienen la pública.
 
-## Errores de los servicios
+## Respuestas cuando un servicio interno falla
 
-Un 4xx pasa igual. Un tiempo agotado responde 504, una caída 503 y un 5xx 502, sin filtrar detalles.
+El BFF llama a `scheduling-service` y a `notifications-service`. Según cómo falle el servicio, responde así:
+
+| Qué pasó con el servicio | Qué responde el BFF |
+|---|---|
+| Respondió un error 4xx (por ejemplo 404 o 409) | El mismo código y el mismo mensaje |
+| Respondió un error 5xx | 502 |
+| No respondió dentro de `UPSTREAM_TIMEOUT_MS` | 504 |
+| No se pudo conectar (servicio caído) | 503 |
+
+En los casos 502, 503 y 504 el cuerpo no incluye detalles internos del servicio.
+
+Antes de responder un error 5xx, un timeout o una caída, las lecturas (`GET`) se reintentan hasta `UPSTREAM_RETRIES` veces, con una espera que se duplica en cada intento (100 ms, 200 ms, …). Las escrituras (`POST`, `PATCH`) nunca se reintentan, para no repetir una acción.
 
 ## Cambios en vivo
 
-`GET /api/v1/events` (SSE, con Bearer) abre una conexión por pestaña. Cada cambio de estado, oferta, respuesta o recordatorio se publica a las demás sesiones del mismo centro. Hay un latido cada 25 s. El bus es en memoria: con una instancia basta; con varias haría falta un canal compartido (Redis u otro).
+`GET /api/v1/events` (SSE, con `Authorization: Bearer`) abre una conexión por pestaña. Cada cambio de estado, oferta, respuesta o recordatorio se publica a las demás sesiones del mismo centro, y cada 25 segundos se envía una señal para mantener la conexión abierta.
+
+Los eventos viven en la memoria del proceso, así que funciona con una sola instancia del BFF. Con varias instancias, un evento solo llegaría a las sesiones conectadas a la instancia que lo recibió; haría falta un canal compartido (por ejemplo Redis).
 
 ## Estructura
 
@@ -82,16 +98,17 @@ src/
     domain/           errores y puertos; no depende de nada
     application/      casos de uso y DTOs; solo depende de domain
     infrastructure/   controladores y clientes HTTP hacia los servicios
-  shared/             config, token, guards, interceptores y bus de eventos
+  shared/             configuración, token, guards, interceptores y bus de eventos
 test/                 pruebas e2e con servicios simulados
 ```
 
 Reglas:
 
-- El BFF no tiene base de datos: todo dato viene de `scheduling-service` o `notifications-service`.
-- Un módulo no importa carpetas internas de otro; lo compartido sube a `shared/`.
+- El BFF no tiene base de datos: todos los datos vienen de `scheduling-service` o de `notifications-service`.
+- Los filtros y la paginación (profesional, estado, riesgo, hora, día, página) se envían tal cual al núcleo, que los aplica sobre todos los datos.
+- Un módulo no importa carpetas internas de otro módulo. Lo que comparten dos módulos sube a `shared/`.
 - Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
 
 ## Logs
 
-Un interceptor registra cada request y response, y otro cada error. Los campos `token`, `password`, `authorization` y `cookie` se ocultan, y `code` en los requests.
+Un interceptor registra cada request y response, y otro registra cada error. Los campos `token`, `password`, `authorization` y `cookie` se ocultan en los logs, y `code` también en los requests.
