@@ -3,6 +3,7 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { Public } from '../interceptors/guards/public.decorator';
 import { SCHEDULING_CLIENT, NOTIFICATIONS_CLIENT } from '../constants/http.module.constants';
 import { UpstreamClient } from '../http/upstreamClient';
+import { readAppInfo } from './appInfo';
 
 @Public()
 @ApiExcludeController()
@@ -12,6 +13,15 @@ export class HealthController {
     @Inject(SCHEDULING_CLIENT) private readonly schedule: UpstreamClient,
     @Inject(NOTIFICATIONS_CLIENT) private readonly notifications: UpstreamClient,
   ) {}
+
+  @Get()
+  async info() {
+    const { name, version } = readAppInfo();
+    const [schedule, notifications] = await Promise.all([this.schedule.health(), this.notifications.health()]);
+    const services = { 'scheduling-service': schedule, 'notifications-service': notifications };
+    const allUp = schedule.status === 'up' && notifications.status === 'up';
+    return { status: allUp ? 'ok' : 'degraded', service: name, version, services };
+  }
 
   @Get('live')
   live() {

@@ -58,7 +58,7 @@ Se validan al arrancar. `.env.example` trae todas.
 | `UPSTREAM_RETRIES` | Reintentos de las lecturas (`GET`) cuando un servicio falla |
 | `JWT_PRIVATE_KEY`, `JWT_KEY_ID` | Clave y identificador con que se firma el token |
 | `JWT_TTL_SECONDS` | Vida del token en segundos (por defecto 1800) |
-| `SWAGGER_ENABLED` | Publica la documentación en `/docs` |
+| `SWAGGER_ENABLED` | Publica la documentación en `/api/docs`. Viene activa (`true`); con `false` se apaga |
 
 ## Autenticación
 
@@ -90,6 +90,24 @@ Antes de responder un error 5xx, un timeout o una caída, las lecturas (`GET`) s
 
 Los eventos viven en la memoria del proceso, así que funciona con una sola instancia del BFF. Con varias instancias, un evento solo llegaría a las sesiones conectadas a la instancia que lo recibió; haría falta un canal compartido (por ejemplo Redis).
 
+## Estado y versión
+
+`GET /api/v1/health` es público (sin token) y responde con la versión del BFF y la de los otros servicios:
+
+```json
+{
+  "status": "ok",
+  "service": "scheduling-bff",
+  "version": "1.0.0",
+  "services": {
+    "scheduling-service": { "status": "up", "version": "1.0.0" },
+    "notifications-service": { "status": "up", "version": "1.0.0" }
+  }
+}
+```
+
+`status` es `degraded` si algún servicio no responde. Las versiones salen del `package.json` de cada servicio. Para los chequeos de Docker y de infraestructura hay `GET /health/live` y `GET /health/ready`.
+
 ## Estructura
 
 ```
@@ -111,4 +129,4 @@ Reglas:
 
 ## Logs
 
-Un interceptor registra cada request y response, y otro registra cada error. Los campos `token`, `password`, `authorization` y `cookie` se ocultan en los logs, y `code` también en los requests.
+Un interceptor registra cada request y response, y otro registra cada error. Los campos `token`, `password`, `authorization` y `cookie` se ocultan en los logs, y `code` también en los requests. Cada línea es un objeto JSON, también en desarrollo.
