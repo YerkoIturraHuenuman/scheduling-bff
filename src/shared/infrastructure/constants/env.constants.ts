@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 export const booleanString = z
   .enum(['true', 'false'])
-  .default('false')
-  .transform((v) => v === 'true');
+  .default('true')
+  .transform((flag) => flag === 'true');
 
 export const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -14,6 +14,7 @@ export const schema = z.object({
   JWT_PRIVATE_KEY: z.string().min(1),
   JWT_KEY_ID: z.string().min(1).default('k1'),
   JWT_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(1_800),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
   CORE_SERVICE_URL: z.url(),
   NOTIFICATIONS_SERVICE_URL: z.url(),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(4000),

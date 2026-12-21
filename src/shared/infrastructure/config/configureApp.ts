@@ -1,10 +1,12 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { DomainExceptionFilter } from '../interceptors/filters/domainException.filter';
+import { createValidationPipe } from '../interceptors/pipes/validation.pipe';
 import { requestContextMiddleware } from '../interceptors/middlewares/requestContext.middleware';
+import { readAppInfo } from './appInfo';
 import { Env } from './env';
 
 export function configureApp(app: INestApplication, options: { swagger?: boolean } = {}): void {
@@ -18,12 +20,12 @@ export function configureApp(app: INestApplication, options: { swagger?: boolean
   app.use(requestContextMiddleware);
   app.use(helmet());
   app.enableCors({
-    origin: config.get('CORS_ORIGINS', { infer: true }).split(',').map((o) => o.trim()),
+    origin: config.get('CORS_ORIGINS', { infer: true }).split(',').map((origin) => origin.trim()),
     methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
     exposedHeaders: ['x-request-id'],
   });
   app.setGlobalPrefix('api/v1', { exclude: ['health/live', 'health/ready'] });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new DomainExceptionFilter());
   app.enableShutdownHooks();
 
@@ -31,9 +33,9 @@ export function configureApp(app: INestApplication, options: { swagger?: boolean
     const swagger = new DocumentBuilder()
       .setTitle('scheduling-bff')
       .setDescription('Interface entry point: composes scheduling-service and notifications-service')
-      .setVersion('1.0.0')
+      .setVersion(readAppInfo().version)
       .addBearerAuth()
       .build();
-    SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swagger));
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
   }
 }
