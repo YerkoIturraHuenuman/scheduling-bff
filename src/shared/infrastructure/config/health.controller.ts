@@ -2,7 +2,7 @@ import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/co
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Public } from '../interceptors/guards/public.decorator';
 import { SCHEDULING_CLIENT, NOTIFICATIONS_CLIENT } from '../constants/http.module.constants';
-import { UpstreamClient } from '../http/upstream-client';
+import { UpstreamClient } from '../http/upstreamClient';
 
 @Public()
 @ApiExcludeController()

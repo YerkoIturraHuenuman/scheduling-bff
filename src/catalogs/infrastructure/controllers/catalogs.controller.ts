@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { GetAppContextUseCase } from '../../application/use-cases/get-context.use-case';
+import { GetAppContextUseCase } from '../../application/useCases/getContext.useCase';
 
 @ApiTags('catalogs')
 @Controller('catalogs')

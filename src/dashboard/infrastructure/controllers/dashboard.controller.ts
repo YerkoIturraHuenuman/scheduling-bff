@@ -1,9 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
 import { LostAppointmentsQuery, OffersHistoryQuery, DashboardQuery } from '../../application/dto/dashboard.dto';
-import { QueryDashboardUseCase } from '../../application/use-cases/query-dashboard.use-case';
+import { QueryDashboardUseCase } from '../../application/useCases/queryDashboard.useCase';
 
 @ApiTags('dashboard')
 @ApiBearerAuth()

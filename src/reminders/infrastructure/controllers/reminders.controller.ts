@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { ParseIdPipe } from '@/shared/infrastructure/interceptors/pipes/parseId.pipe';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { EmitsChange } from '@/shared/infrastructure/interceptors/emits-change.decorator';
+import { EmitsChange } from '@/shared/infrastructure/interceptors/emitsChange.decorator';
 import { GenerateRemindersBody, ListRemindersQuery } from '../../application/dto/reminders.dto';
-import { GenerateRemindersUseCase } from '../../application/use-cases/generate-reminders.use-case';
-import { ManageRemindersUseCase } from '../../application/use-cases/manage-reminders.use-case';
+import { GenerateRemindersUseCase } from '../../application/useCases/generateReminders.useCase';
+import { ManageRemindersUseCase } from '../../application/useCases/manageReminders.useCase';
 
 @ApiTags('reminders')
 @ApiBearerAuth()
@@ -14,7 +15,7 @@ export class RemindersController {
     private readonly manage: ManageRemindersUseCase,
   ) {}
 
-  @EmitsChange({ type: 'reminders.generated', data: (_res, req) => ({ date: req.body?.date }) })
+  @EmitsChange({ type: 'reminders.generated', data: (_res, request) => ({ date: request.body?.date }) })
   @Post('generate')
   @HttpCode(200)
   @ApiOperation({ summary: 'Builds the day\'s reminder queue with the appointments to confirm and their risk' })
@@ -30,12 +31,12 @@ export class RemindersController {
 
   @EmitsChange({
     type: 'reminder.sent',
-    data: (res, req) => ({ reminderId: Number(req.params.id), patientId: res?.patientId }),
+    data: (response, request) => ({ reminderId: Number(request.params.id), patientId: response?.patientId }),
   })
   @Post(':id/send')
   @HttpCode(200)
   @ApiOperation({ summary: 'Sends the reminder through the channel (simulated)' })
-  send(@Param('id', ParseIntPipe) id: number) {
+  send(@Param('id', ParseIdPipe) id: number) {
     return this.manage.send(id);
   }
 }

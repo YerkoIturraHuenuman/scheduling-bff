@@ -1,9 +1,9 @@
 import { Controller, MessageEvent, Sse } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Observable } from 'rxjs';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
-import { StreamChangesUseCase } from '../../application/use-cases/stream-changes.use-case';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
+import { StreamChangesUseCase } from '../../application/useCases/streamChanges.useCase';
 
 @ApiTags('events')
 @ApiBearerAuth()

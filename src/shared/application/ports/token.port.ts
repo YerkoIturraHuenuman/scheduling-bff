@@ -1,4 +1,4 @@
-import { SessionClaims } from '../dto/session-claims';
+import { SessionClaims } from '../dto/sessionClaims';
 
 export interface SignedToken {
   token: string;
