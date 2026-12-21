@@ -2,11 +2,6 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logge
 import { Response } from 'express';
 import { UpstreamError } from '../../http/upstream-client';
 
-/**
- * Traduce los fallos a la respuesta que ve la interfaz:
- * - Error de negocio de un servicio (4xx): se entrega tal cual, con su `code` y mensaje.
- * - Servicio caído, lento o con error interno: 503 / 504 / 502, sin filtrar detalles internos.
- */
 @Catch()
 export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);
@@ -15,24 +10,29 @@ export class DomainExceptionFilter implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
 
     if (exception instanceof UpstreamError) {
-      if (exception.causa === 'respuesta' && exception.status !== null && exception.status < 500) {
+      if (exception.cause === 'response' && exception.status !== null && exception.status < 500) {
         res.status(exception.status).json(exception.body ?? { statusCode: exception.status });
         return;
       }
       this.logger.error(`${exception.message}`);
       const [status, code, message] =
-        exception.causa === 'timeout'
-          ? [HttpStatus.GATEWAY_TIMEOUT, 'SERVICIO_LENTO', 'Un servicio interno tardó demasiado en responder. Intenta de nuevo.']
-          : exception.causa === 'red'
-            ? [HttpStatus.SERVICE_UNAVAILABLE, 'SERVICIO_NO_DISPONIBLE', 'Un servicio interno no está disponible por ahora.']
-            : [HttpStatus.BAD_GATEWAY, 'SERVICIO_CON_ERROR', 'Un servicio interno respondió con un error.'];
-      res.status(status).json({ statusCode: status, code, message, servicio: exception.servicio });
+        exception.cause === 'timeout'
+          ? [HttpStatus.GATEWAY_TIMEOUT, 'SLOW_SERVICE', 'El sistema está tardando más de lo normal. Intenta de nuevo en unos segundos.']
+          : exception.cause === 'red'
+            ? [HttpStatus.SERVICE_UNAVAILABLE, 'SERVICE_NOT_AVAILABLE', 'El sistema no está disponible por un momento. Intenta de nuevo en unos minutos.']
+            : [HttpStatus.BAD_GATEWAY, 'SERVICE_WITH_ERROR', 'Tuvimos un problema de nuestro lado. Intenta de nuevo en unos segundos.'];
+      res.status(status).json({ statusCode: status, code, message, service: exception.service });
       return;
     }
 
-    const dominio = exception as { kind?: string; code?: string; message?: string };
-    if (dominio?.kind === 'forbidden') {
-      res.status(HttpStatus.FORBIDDEN).json({ statusCode: 403, code: dominio.code, message: dominio.message });
+    const domain = exception as { kind?: string; code?: string; message?: string };
+    if (domain?.kind === 'unauthorized') {
+      res.status(HttpStatus.UNAUTHORIZED).json({ statusCode: 401, code: domain.code, message: domain.message });
+      return;
+    }
+
+    if (domain?.kind === 'forbidden') {
+      res.status(HttpStatus.FORBIDDEN).json({ statusCode: 403, code: domain.code, message: domain.message });
       return;
     }
 
@@ -42,7 +42,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
       const message = typeof body === 'string' ? body : (body as any).message;
       res.status(status).json({
         statusCode: status,
-        code: status === 400 ? 'SOLICITUD_INVALIDA' : 'ERROR_HTTP',
+        code: status === 400 ? 'INVALID_REQUEST' : 'ERROR_HTTP',
         message,
         ...(typeof body === 'object' && (body as any).details ? { details: (body as any).details } : {}),
       });
@@ -52,8 +52,8 @@ export class DomainExceptionFilter implements ExceptionFilter {
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: 500,
-      code: 'ERROR_INTERNO',
-      message: 'Error interno del servidor',
+      code: 'ERROR_INTERNAL',
+      message: 'Tuvimos un problema de nuestro lado. Intenta de nuevo en unos segundos.',
     });
   }
 }

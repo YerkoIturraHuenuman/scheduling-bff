@@ -10,7 +10,6 @@ export interface FakeCall {
 export type FakeReply = { status?: number; body?: unknown; delayMs?: number } | undefined;
 export type FakeHandler = (call: FakeCall) => FakeReply;
 
-/** Servicio interno de mentira: responde lo que cada prueba le indique y guarda las llamadas recibidas. */
 export async function startFakeUpstream(handler: FakeHandler) {
   const calls: FakeCall[] = [];
   const server: Server = createServer((req, res) => {
@@ -20,7 +19,7 @@ export async function startFakeUpstream(handler: FakeHandler) {
       const raw = Buffer.concat(chunks).toString();
       const call: FakeCall = { method: req.method ?? 'GET', url: req.url ?? '/', headers: req.headers, body: raw ? JSON.parse(raw) : undefined };
       calls.push(call);
-      const reply = handler(call) ?? { status: 404, body: { statusCode: 404, code: 'NO_MOCK', message: `sin respuesta para ${call.method} ${call.url}` } };
+      const reply = handler(call) ?? { status: 404, body: { statusCode: 404, code: 'NO_MOCK', message: `no response for ${call.method} ${call.url}` } };
       setTimeout(() => {
         res.statusCode = reply.status ?? 200;
         res.setHeader('content-type', 'application/json');

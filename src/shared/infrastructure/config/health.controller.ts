@@ -1,28 +1,28 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { AGENDA_CLIENT, NOTIFICACIONES_CLIENT } from '../http/http.module';
+import { Public } from '../interceptors/guards/public.decorator';
+import { SCHEDULING_CLIENT, NOTIFICATIONS_CLIENT } from '../constants/http.module.constants';
 import { UpstreamClient } from '../http/upstream-client';
 
+@Public()
 @ApiExcludeController()
 @Controller('health')
 export class HealthController {
   constructor(
-    @Inject(AGENDA_CLIENT) private readonly agenda: UpstreamClient,
-    @Inject(NOTIFICACIONES_CLIENT) private readonly notificaciones: UpstreamClient,
+    @Inject(SCHEDULING_CLIENT) private readonly schedule: UpstreamClient,
+    @Inject(NOTIFICATIONS_CLIENT) private readonly notifications: UpstreamClient,
   ) {}
 
-  /** Liveness: el proceso responde. */
   @Get('live')
   live() {
     return { status: 'ok' };
   }
 
-  /** Readiness: además los dos servicios de los que depende responden. */
   @Get('ready')
   async ready() {
-    const [agenda, notificaciones] = await Promise.all([this.agenda.estaVivo(), this.notificaciones.estaVivo()]);
-    const detalle = { 'agenda-service': agenda ? 'up' : 'down', 'notificaciones-service': notificaciones ? 'up' : 'down' };
-    if (!agenda || !notificaciones) throw new ServiceUnavailableException({ status: 'error', details: detalle });
-    return { status: 'ok', details: detalle };
+    const [schedule, notifications] = await Promise.all([this.schedule.isLive(), this.notifications.isLive()]);
+    const detail = { 'scheduling-service': schedule ? 'up' : 'down', 'notifications-service': notifications ? 'up' : 'down' };
+    if (!schedule || !notifications) throw new ServiceUnavailableException({ status: 'error', details: detail });
+    return { status: 'ok', details: detail };
   }
 }

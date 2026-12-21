@@ -1,17 +1,18 @@
-import { currentRequestId } from '../interceptors/middlewares/request-context.middleware';
+import { TokenPort } from '../../application/ports/token.port';
+import { BEARER_PREFIX } from '../constants/token.constants';
+import { currentRequestId, currentToken } from '../interceptors/middlewares/request-context.middleware';
 
-export type CausaFalla = 'respuesta' | 'timeout' | 'red';
+export type FailureCause = 'response' | 'timeout' | 'red';
 
-/** Falla al hablar con un servicio interno. El filtro global la traduce a la respuesta del BFF. */
 export class UpstreamError extends Error {
   readonly kind = 'upstream' as const;
   constructor(
-    readonly servicio: string,
-    readonly causa: CausaFalla,
+    readonly service: string,
+    readonly cause: FailureCause,
     readonly status: number | null,
     readonly body: unknown,
   ) {
-    super(`${servicio}: ${causa}${status ? ` (${status})` : ''}`);
+    super(`${service}: ${cause}${status ? ` (${status})` : ''}`);
   }
 }
 
@@ -22,29 +23,27 @@ export interface UpstreamOptions {
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
-/**
- * Cliente HTTP hacia un servicio interno: timeout por llamada, reintentos con espera creciente
- * solo para lecturas, y propagación del id de la petición.
- */
+export type Caller = 'user' | 'service';
+
 export class UpstreamClient {
   constructor(
-    readonly servicio: string,
+    readonly service: string,
     private readonly baseUrl: string,
+    private readonly tokens: TokenPort,
     private readonly options: UpstreamOptions,
   ) {}
 
-  get<T>(path: string, query?: Query): Promise<T> {
-    return this.request<T>('GET', path, { query });
+  get<T>(path: string, query?: Query, caller: Caller = 'user'): Promise<T> {
+    return this.request<T>('GET', path, { query, caller });
   }
-  post<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>('POST', path, { body });
+  post<T>(path: string, body?: unknown, caller: Caller = 'user'): Promise<T> {
+    return this.request<T>('POST', path, { body, caller });
   }
-  patch<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>('PATCH', path, { body });
+  patch<T>(path: string, body?: unknown, caller: Caller = 'user'): Promise<T> {
+    return this.request<T>('PATCH', path, { body, caller });
   }
 
-  /** Para readiness: responde si el servicio contesta rápido. */
-  async estaVivo(): Promise<boolean> {
+  async isLive(): Promise<boolean> {
     try {
       const res = await fetch(new URL('/health/live', this.baseUrl), { signal: AbortSignal.timeout(1500) });
       return res.ok;
@@ -53,20 +52,22 @@ export class UpstreamClient {
     }
   }
 
-  private async request<T>(method: string, path: string, init: { query?: Query; body?: unknown }): Promise<T> {
+  private async request<T>(method: string, path: string, init: { query?: Query; body?: unknown; caller: Caller }): Promise<T> {
     const url = new URL(path.replace(/^\//, ''), this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`);
     for (const [k, v] of Object.entries(init.query ?? {})) {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
     }
     const headers: Record<string, string> = { accept: 'application/json' };
+    const token = init.caller === 'service' ? this.tokens.signService() : currentToken();
+    if (token) headers.authorization = `${BEARER_PREFIX}${token}`;
     const requestId = currentRequestId();
     if (requestId) headers['x-request-id'] = requestId;
     if (init.body !== undefined) headers['content-type'] = 'application/json';
 
-    const intentos = method === 'GET' ? this.options.retries + 1 : 1; // escrituras: un solo intento
-    let ultimo: UpstreamError | undefined;
+    const attempts = method === 'GET' ? this.options.retries + 1 : 1;
+    let last: UpstreamError | undefined;
 
-    for (let i = 0; i < intentos; i++) {
+    for (let i = 0; i < attempts; i++) {
       if (i > 0) await new Promise((r) => setTimeout(r, 100 * 2 ** (i - 1)));
       try {
         const res = await fetch(url, {
@@ -75,32 +76,31 @@ export class UpstreamClient {
           body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
           signal: AbortSignal.timeout(this.options.timeoutMs),
         });
-        const texto = await res.text();
-        const cuerpo = texto ? safeJson(texto) : null;
-        if (res.ok) return cuerpo as T;
-        const error = new UpstreamError(this.servicio, 'respuesta', res.status, cuerpo);
-        if (res.status < 500) throw error; // 4xx: es un error del pedido, reintentar no ayuda
-        ultimo = error;
+        const text = await res.text();
+        const body = text ? safeJson(text) : null;
+        if (res.ok) return body as T;
+        const error = new UpstreamError(this.service, 'response', res.status, body);
+        if (res.status < 500) throw error;
+        last = error;
       } catch (e) {
         if (e instanceof UpstreamError) {
           if (e.status !== null && e.status < 500) throw e;
-          ultimo = e;
+          last = e;
           continue;
         }
-        // por nombre y no con instanceof: la excepción puede venir de otro contexto de ejecución
-        const nombre = (e as { name?: string } | null)?.name;
-        const timeout = nombre === 'TimeoutError' || nombre === 'AbortError';
-        ultimo = new UpstreamError(this.servicio, timeout ? 'timeout' : 'red', null, null);
+        const name = (e as { name?: string } | null)?.name;
+        const timeout = name === 'TimeoutError' || name === 'AbortError';
+        last = new UpstreamError(this.service, timeout ? 'timeout' : 'red', null, null);
       }
     }
-    throw ultimo!;
+    throw last!;
   }
 }
 
-function safeJson(texto: string): unknown {
+function safeJson(text: string): unknown {
   try {
-    return JSON.parse(texto);
+    return JSON.parse(text);
   } catch {
-    return { message: texto.slice(0, 200) };
+    return { message: text.slice(0, 200) };
   }
 }
