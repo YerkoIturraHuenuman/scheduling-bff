@@ -15,17 +15,19 @@ export class SchedulingHttpService extends SchedulingServicePort {
     centerId: string;
     professionalId?: string;
     status?: string;
+    riskOnly?: boolean;
+    hour?: number;
     cursor?: string;
     limit?: number;
   }): Promise<Json> {
     return this.schedule.get<Json>('/api/v1/schedule', filter);
   }
 
-  openSlots(centerId: string): Promise<Json[]> {
-    return this.schedule.get<Json[]>('/api/v1/slots', { centerId, status: 'open' });
+  openSlots(centerId: string): Promise<Json> {
+    return this.schedule.get<Json>('/api/v1/slots', { centerId, status: 'open', pageSize: 1 });
   }
 
-  changeStatus(appointmentId: string, change: { status: string }): Promise<Json> {
-    return this.schedule.patch<Json>(`/api/v1/appointments/${encodeURIComponent(appointmentId)}/status`, change);
+  changeStatus(appointmentId: string, statusChange: { status: string }): Promise<Json> {
+    return this.schedule.patch<Json>(`/api/v1/appointments/${encodeURIComponent(appointmentId)}/status`, statusChange);
   }
 }
