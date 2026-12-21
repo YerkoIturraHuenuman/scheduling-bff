@@ -5,7 +5,7 @@ import { ManageOffersUseCase } from '../manageOffers.useCase';
 
 describe('slots use cases', () => {
   const slots = {
-    list: jest.fn().mockResolvedValue([{ id: 1 }]),
+    list: jest.fn().mockResolvedValue({ items: [{ id: 1 }], total: 1 }),
     candidates: jest.fn().mockResolvedValue({ candidates: [] }),
     offer: jest.fn().mockResolvedValue({ id: 7 }),
     offersHistory: jest.fn().mockResolvedValue([{ id: 7 }]),
@@ -13,7 +13,7 @@ describe('slots use cases', () => {
   } as unknown as SlotsServicePort;
 
   it('lists the slots and their candidates', async () => {
-    expect(await new ListSlotsUseCase(slots).execute({ centerId: 'CEN-01', status: 'open' } as any)).toEqual([{ id: 1 }]);
+    expect(await new ListSlotsUseCase(slots).execute({ centerId: 'CEN-01', status: 'open' } as any)).toEqual({ items: [{ id: 1 }], total: 1 });
     expect(await new GetCandidatesUseCase(slots).execute(2, 5)).toEqual({ candidates: [] });
     expect(slots.candidates).toHaveBeenCalledWith(2, 5);
   });

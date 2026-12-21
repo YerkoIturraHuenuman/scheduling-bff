@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsISO8601, Matches, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsISO8601, Matches, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 const STATUSES = ['scheduled', 'confirmed', 'arrived', 'attended', 'cancelled', 'no_show'] as const;
 
@@ -19,6 +19,18 @@ export class GetScheduleQuery {
   @IsOptional()
   @IsIn(STATUSES as unknown as string[], { message: `estado debe ser uno de: ${STATUSES.join(', ')}` })
   status?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  riskOnly?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  hour?: number;
 
   @IsOptional()
   @IsString()

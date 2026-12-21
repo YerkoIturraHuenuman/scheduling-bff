@@ -7,16 +7,16 @@ import { GetScheduleQuery } from '../dto/getSchedule.query';
 export class GetScheduleUseCase {
   constructor(private readonly schedule: SchedulingServicePort) {}
 
-  async execute(q: GetScheduleQuery): Promise<Json> {
+  async execute(query: GetScheduleQuery): Promise<Json> {
     const [schedule, slots] = await Promise.allSettled([
-      this.schedule.dailySchedule(q),
-      this.schedule.openSlots(q.centerId),
+      this.schedule.dailySchedule(query),
+      this.schedule.openSlots(query.centerId),
     ]);
     if (schedule.status === 'rejected') throw schedule.reason;
 
     return {
       ...schedule.value,
-      openSlots: slots.status === 'fulfilled' ? slots.value.filter((c) => c.active) : null,
+      openSlots: slots.status === 'fulfilled' ? { total: slots.value.total } : null,
       warnings: slots.status === 'fulfilled' ? [] : ['No se pudieron cargar los cupos liberados. Reintenta en unos segundos.'],
     };
   }

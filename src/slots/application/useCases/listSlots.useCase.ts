@@ -6,7 +6,7 @@ import { ListSlotsQuery } from '../dto/slots.dto';
 @Injectable()
 export class ListSlotsUseCase {
   constructor(private readonly slots: SlotsServicePort) {}
-  execute(q: ListSlotsQuery): Promise<Json[]> {
-    return this.slots.list(q);
+  execute(query: ListSlotsQuery): Promise<Json> {
+    return this.slots.list(query);
   }
 }

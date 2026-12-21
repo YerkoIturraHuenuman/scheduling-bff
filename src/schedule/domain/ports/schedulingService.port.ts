@@ -6,9 +6,11 @@ export abstract class SchedulingServicePort {
     centerId: string;
     professionalId?: string;
     status?: string;
+    riskOnly?: boolean;
+    hour?: number;
     cursor?: string;
     limit?: number;
   }): Promise<Json>;
-  abstract openSlots(centerId: string): Promise<Json[]>;
-  abstract changeStatus(appointmentId: string, change: { status: string }): Promise<Json>;
+  abstract openSlots(centerId: string): Promise<Json>;
+  abstract changeStatus(appointmentId: string, statusChange: { status: string }): Promise<Json>;
 }
