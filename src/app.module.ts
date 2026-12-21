@@ -4,12 +4,16 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import { LoggerModule } from 'nestjs-pino';
-import { AgendaModule } from './agenda/agenda.module';
-import { CatalogosModule } from './catalogos/catalogos.module';
-import { CuposModule } from './cupos/cupos.module';
-import { PanelModule } from './panel/panel.module';
-import { RecordatoriosModule } from './recordatorios/recordatorios.module';
+import { AuthModule } from './auth/auth.module';
+import { EventsModule } from './events/events.module';
+import { ScheduleModule } from './schedule/schedule.module';
+import { CatalogsModule } from './catalogs/catalogs.module';
+import { SlotsModule } from './slots/slots.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { RemindersModule } from './reminders/reminders.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
+import { SecurityModule } from './shared/infrastructure/config/security.module';
+import { BearerAuthGuard } from './shared/infrastructure/interceptors/guards/bearer-auth.guard';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { HttpModule } from './shared/infrastructure/http/http.module';
 
@@ -37,13 +41,19 @@ import { HttpModule } from './shared/infrastructure/http/http.module';
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     HttpModule,
+    SecurityModule,
     SharedModule,
-    CatalogosModule,
-    AgendaModule,
-    CuposModule,
-    PanelModule,
-    RecordatoriosModule,
+    AuthModule,
+    EventsModule,
+    CatalogsModule,
+    ScheduleModule,
+    SlotsModule,
+    DashboardModule,
+    RemindersModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: BearerAuthGuard },
+  ],
 })
 export class AppModule {}

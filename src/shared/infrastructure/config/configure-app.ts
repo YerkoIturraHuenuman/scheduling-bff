@@ -7,15 +7,14 @@ import { DomainExceptionFilter } from '../interceptors/filters/domain-exception.
 import { requestContextMiddleware } from '../interceptors/middlewares/request-context.middleware';
 import { Env } from './env';
 
-/** Misma configuración para el servidor real y para las pruebas e2e. */
-export function configureApp(app: INestApplication, opciones: { swagger?: boolean } = {}): void {
+export function configureApp(app: INestApplication, options: { swagger?: boolean } = {}): void {
   const config = app.get(ConfigService<Env, true>);
 
   try {
     app.useLogger(app.get(Logger));
   } catch {
-    /* sin LoggerModule (pruebas): se usa el logger por defecto */
   }
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(requestContextMiddleware);
   app.use(helmet());
   app.enableCors({
@@ -28,11 +27,12 @@ export function configureApp(app: INestApplication, opciones: { swagger?: boolea
   app.useGlobalFilters(new DomainExceptionFilter());
   app.enableShutdownHooks();
 
-  if (opciones.swagger) {
+  if (options.swagger) {
     const swagger = new DocumentBuilder()
-      .setTitle('agenda-bff')
-      .setDescription('Punto de entrada de la interfaz: compone agenda-service y notificaciones-service')
+      .setTitle('scheduling-bff')
+      .setDescription('Interface entry point: composes scheduling-service and notifications-service')
       .setVersion('1.0.0')
+      .addBearerAuth()
       .build();
     SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swagger));
   }

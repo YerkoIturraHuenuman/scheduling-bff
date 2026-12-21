@@ -1,5 +1,5 @@
 {
-  "name": "agenda-bff",
+  "name": "scheduling-bff",
   "version": "1.0.0",
   "description": "Backend for Frontend: un solo punto de entrada para la interfaz. Sin base de datos.",
   "private": true,
@@ -9,7 +9,7 @@
     "start": "node dist/src/main.js",
     "start:dev": "nest start --watch",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.config.js",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.config.js --coverage",
     "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.e2e.config.js --runInBand --forceExit"
   },
   "dependencies": {
