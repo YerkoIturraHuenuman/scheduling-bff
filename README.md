@@ -35,7 +35,6 @@ El BFF reenvía a cada servicio el mismo token del usuario (`Authorization: Bear
 | `CORE_SERVICE_URL`, `NOTIFICATIONS_SERVICE_URL` | URL de scheduling-service y notifications-service |
 | `UPSTREAM_TIMEOUT_MS`, `UPSTREAM_RETRIES` | tiempo límite y reintentos de lecturas; las escrituras nunca se reintentan |
 
-En ECS las URL son `http://172.17.0.1:<puerto del host>`; ninguno de los dos servicios tiene ruta pública.
 
 Las fallas de los servicios se traducen: un 4xx pasa tal cual, un tiempo agotado responde 504, una caída 503 y un 5xx 502, sin filtrar detalles.
 
