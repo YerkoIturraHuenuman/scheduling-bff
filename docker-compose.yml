@@ -10,7 +10,7 @@ services:
       NODE_ENV: production
       PORT: 4002
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY}
       JWT_KEY_ID: ${JWT_KEY_ID:-k1}
       CORE_SERVICE_URL: ${CORE_SERVICE_URL:-http://host.docker.internal:3001}

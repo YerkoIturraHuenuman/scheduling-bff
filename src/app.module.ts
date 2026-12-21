@@ -15,6 +15,7 @@ import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SecurityModule } from './shared/infrastructure/config/security.module';
 import { BearerAuthGuard } from './shared/infrastructure/interceptors/guards/bearerAuth.guard';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
+import { THROTTLE_MESSAGE } from './shared/infrastructure/constants/validation.constants';
 import { HttpModule } from './shared/infrastructure/http/http.module';
 
 @Module({
@@ -25,21 +26,17 @@ import { HttpModule } from './shared/infrastructure/http/http.module';
       useFactory: (config: ConfigService<Env, true>) => ({
         pinoHttp: {
           level: config.get('LOG_LEVEL', { infer: true }),
-          genReqId: (req) => (req.headers['x-request-id'] as string) ?? randomUUID(),
+          genReqId: (request) => (request.headers['x-request-id'] as string) ?? randomUUID(),
           redact: ['req.headers.authorization', 'req.headers.cookie'],
           serializers: {
-            req: (req: { id: string; method: string; url: string }) => ({ id: req.id, method: req.method, url: req.url }),
-            res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+            req: (request: { id: string; method: string; url: string }) => ({ id: request.id, method: request.method, url: request.url }),
+            res: (response: { statusCode: number }) => ({ statusCode: response.statusCode }),
           },
           autoLogging: false,
-          transport:
-            config.get('NODE_ENV', { infer: true }) === 'development'
-              ? { target: 'pino-pretty', options: { singleLine: true } }
-              : undefined,
         },
       }),
     }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
+    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 600 }], errorMessage: THROTTLE_MESSAGE }),
     HttpModule,
     SecurityModule,
     SharedModule,

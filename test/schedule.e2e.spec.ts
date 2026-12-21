@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { startFakeUpstream } from './support/fakeUpstream';
 import { authorizedClient, createBffApp } from './support/testApp';
 import { SCHEDULE } from './fixtures/schedule.e2e.fixtures';
@@ -11,17 +10,17 @@ describe('US-1 and US-2 · schedule and statuses (fake services)', () => {
   let schedule: Fake;
   let scheduleMode: 'ok' | 'error' | 'slow' = 'ok';
   let failSlots = false;
-  const scheduleCalls = () => schedule.calls.filter((c) => c.url.startsWith('/api/v1/schedule'));
+  const scheduleCalls = () => schedule.calls.filter((call) => call.url.startsWith('/api/v1/schedule'));
   let responsePatch: { status: number; body: unknown } = { status: 200, body: {} };
   const http = () => authorizedClient(app, 'secretary');
 
   beforeAll(async () => {
-    schedule = await startFakeUpstream((c) => {
-      if (c.method === 'PATCH') return responsePatch;
-      if (c.url.startsWith('/api/v1/slots')) {
-        return failSlots ? { status: 500, body: {} } : { body: [{ id: 1, active: true }, { id: 2, active: false }] };
+    schedule = await startFakeUpstream((call) => {
+      if (call.method === 'PATCH') return responsePatch;
+      if (call.url.startsWith('/api/v1/slots')) {
+        return failSlots ? { status: 500, body: {} } : { body: { items: [{ id: 1 }], total: 3, page: 1, pageSize: 1, professionals: [] } };
       }
-      if (!c.url.startsWith('/api/v1/schedule')) return undefined;
+      if (!call.url.startsWith('/api/v1/schedule')) return undefined;
       if (scheduleMode === 'error') return { status: 500, body: { detail: 'internal stack' } };
       if (scheduleMode === 'slow') return { body: SCHEDULE, delayMs: 1500 };
       return { body: SCHEDULE };
@@ -45,11 +44,11 @@ describe('US-1 and US-2 · schedule and statuses (fake services)', () => {
       expect(scheduleCalls()[0].url).toBe('/api/v1/schedule?date=2026-12-16&centerId=CEN-01&professionalId=PROF-01');
     });
 
-    it('adds the released slots that are still valid, without asking the front end for them again', async () => {
+    it('adds how many open slots there are, without asking the front end for them again', async () => {
       const { body } = await http().get('/api/v1/schedule?date=2026-12-16&centerId=CEN-01').expect(200);
-      expect(body.openSlots).toEqual([{ id: 1, active: true }]);
+      expect(body.openSlots).toEqual({ total: 3 });
       expect(body.warnings).toEqual([]);
-      expect(schedule.calls.find((c) => c.url.startsWith('/api/v1/slots'))?.url).toBe('/api/v1/slots?centerId=CEN-01&status=open');
+      expect(schedule.calls.find((call) => call.url.startsWith('/api/v1/slots'))?.url).toBe('/api/v1/slots?centerId=CEN-01&status=open&pageSize=1');
     });
 
     it('if the slots do not load, it still returns the schedule with a warning', async () => {
@@ -69,16 +68,16 @@ describe('US-1 and US-2 · schedule and statuses (fake services)', () => {
 
     it('if the service fails with 500 it answers 502 without leaking its internal detail', async () => {
       scheduleMode = 'error';
-      const res = await http().get('/api/v1/schedule?date=2026-12-16&centerId=CEN-01').expect(502);
-      expect(res.body.code).toBe('SERVICE_WITH_ERROR');
-      expect(JSON.stringify(res.body)).not.toContain('internal stack');
+      const response = await http().get('/api/v1/schedule?date=2026-12-16&centerId=CEN-01').expect(502);
+      expect(response.body.code).toBe('SERVICE_WITH_ERROR');
+      expect(JSON.stringify(response.body)).not.toContain('internal stack');
       expect(scheduleCalls()).toHaveLength(3);
     });
 
     it('if the service is too slow it answers 504', async () => {
       scheduleMode = 'slow';
-      const res = await http().get('/api/v1/schedule?date=2026-12-16&centerId=CEN-01').expect(504);
-      expect(res.body.code).toBe('SLOW_SERVICE');
+      const response = await http().get('/api/v1/schedule?date=2026-12-16&centerId=CEN-01').expect(504);
+      expect(response.body.code).toBe('SLOW_SERVICE');
     });
   });
 
@@ -92,8 +91,8 @@ describe('US-1 and US-2 · schedule and statuses (fake services)', () => {
 
     it('CA4: the service\'s business rejection (422) arrives intact, with its code', async () => {
       responsePatch = { status: 422, body: { statusCode: 422, code: 'INVALID_TRANSITION', message: 'estado final' } };
-      const res = await http().patch('/api/v1/appointments/CIT-0001/status').send({ status: 'no_show' }).expect(422);
-      expect(res.body.code).toBe('INVALID_TRANSITION');
+      const response = await http().patch('/api/v1/appointments/CIT-0001/status').send({ status: 'no_show' }).expect(422);
+      expect(response.body.code).toBe('INVALID_TRANSITION');
     });
 
     it('a write that fails is not retried on its own', async () => {

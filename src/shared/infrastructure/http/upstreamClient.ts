@@ -1,5 +1,6 @@
 import { TokenPort } from '../../application/ports/token.port';
 import { BEARER_PREFIX } from '../constants/token.constants';
+import { HEALTH_TIMEOUT_MS, RAW_MESSAGE_LIMIT, RETRY_BASE_DELAY_MS } from '../constants/upstreamClient.constants';
 import { currentRequestId, currentToken } from '../interceptors/middlewares/requestContext.middleware';
 
 export type FailureCause = 'response' | 'timeout' | 'red';
@@ -25,6 +26,12 @@ type Query = Record<string, string | number | boolean | undefined | null>;
 
 export type Caller = 'user' | 'service';
 
+interface RequestInput {
+  query?: Query;
+  body?: unknown;
+  caller: Caller;
+}
+
 export class UpstreamClient {
   constructor(
     readonly service: string,
@@ -45,55 +52,78 @@ export class UpstreamClient {
 
   async isLive(): Promise<boolean> {
     try {
-      const res = await fetch(new URL('/health/live', this.baseUrl), { signal: AbortSignal.timeout(1500) });
-      return res.ok;
+      const response = await fetch(new URL('/health/live', this.baseUrl), { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+      return response.ok;
     } catch {
       return false;
     }
   }
 
-  private async request<T>(method: string, path: string, init: { query?: Query; body?: unknown; caller: Caller }): Promise<T> {
-    const url = new URL(path.replace(/^\//, ''), this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`);
-    for (const [k, v] of Object.entries(init.query ?? {})) {
-      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+  async health(): Promise<{ status: 'up' | 'down'; version?: string }> {
+    try {
+      const response = await fetch(new URL('/api/v1/health', this.baseUrl), { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+      if (!response.ok) return { status: 'down' };
+      const body = (await response.json()) as { version?: string };
+      return { status: 'up', version: body.version };
+    } catch {
+      return { status: 'down' };
     }
+  }
+
+  private async request<T>(method: string, path: string, init: RequestInput): Promise<T> {
+    const url = this.buildUrl(path, init.query);
+    const headers = this.buildHeaders(init);
+    const attempts = method === 'GET' ? this.options.retries + 1 : 1;
+    let lastError: UpstreamError | undefined;
+
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, RETRY_BASE_DELAY_MS * 2 ** (attempt - 1)));
+      try {
+        return await this.send<T>(url, method, headers, init.body);
+      } catch (error) {
+        lastError = this.toUpstreamError(error);
+        if (lastError.status !== null && lastError.status < 500) throw lastError;
+      }
+    }
+    throw lastError!;
+  }
+
+  private buildUrl(path: string, query: Query = {}): URL {
+    const url = new URL(path.replace(/^\//, ''), this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`);
+    for (const [name, parameter] of Object.entries(query)) {
+      if (parameter !== undefined && parameter !== null && parameter !== '') url.searchParams.set(name, String(parameter));
+    }
+    return url;
+  }
+
+  private buildHeaders({ body, caller }: RequestInput): Record<string, string> {
     const headers: Record<string, string> = { accept: 'application/json' };
-    const token = init.caller === 'service' ? this.tokens.signService() : currentToken();
+    const token = caller === 'service' ? this.tokens.signService() : currentToken();
     if (token) headers.authorization = `${BEARER_PREFIX}${token}`;
     const requestId = currentRequestId();
     if (requestId) headers['x-request-id'] = requestId;
-    if (init.body !== undefined) headers['content-type'] = 'application/json';
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    return headers;
+  }
 
-    const attempts = method === 'GET' ? this.options.retries + 1 : 1;
-    let last: UpstreamError | undefined;
+  private async send<T>(url: URL, method: string, headers: Record<string, string>, body: unknown): Promise<T> {
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(this.options.timeoutMs),
+    });
+    const text = await response.text();
+    const responseBody = text ? safeJson(text) : null;
+    if (!response.ok) throw new UpstreamError(this.service, 'response', response.status, responseBody);
+    return responseBody as T;
+  }
 
-    for (let i = 0; i < attempts; i++) {
-      if (i > 0) await new Promise((r) => setTimeout(r, 100 * 2 ** (i - 1)));
-      try {
-        const res = await fetch(url, {
-          method,
-          headers,
-          body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-          signal: AbortSignal.timeout(this.options.timeoutMs),
-        });
-        const text = await res.text();
-        const body = text ? safeJson(text) : null;
-        if (res.ok) return body as T;
-        const error = new UpstreamError(this.service, 'response', res.status, body);
-        if (res.status < 500) throw error;
-        last = error;
-      } catch (e) {
-        if (e instanceof UpstreamError) {
-          if (e.status !== null && e.status < 500) throw e;
-          last = e;
-          continue;
-        }
-        const name = (e as { name?: string } | null)?.name;
-        const timeout = name === 'TimeoutError' || name === 'AbortError';
-        last = new UpstreamError(this.service, timeout ? 'timeout' : 'red', null, null);
-      }
-    }
-    throw last!;
+  private toUpstreamError(error: unknown): UpstreamError {
+    if (error instanceof UpstreamError) return error;
+    const name = (error as { name?: string } | null)?.name;
+    const isTimeout = name === 'TimeoutError' || name === 'AbortError';
+    return new UpstreamError(this.service, isTimeout ? 'timeout' : 'red', null, null);
   }
 }
 
@@ -101,6 +131,6 @@ function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    return { message: text.slice(0, 200) };
+    return { message: text.slice(0, RAW_MESSAGE_LIMIT) };
   }
 }
