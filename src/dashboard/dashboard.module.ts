@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { QueryDashboardUseCase } from './application/use-cases/query-dashboard.use-case';
-import { DashboardServicePort } from './domain/ports/dashboard-service.port';
+import { QueryDashboardUseCase } from './application/useCases/queryDashboard.useCase';
+import { DashboardServicePort } from './domain/ports/dashboardService.port';
 import { DashboardController } from './infrastructure/controllers/dashboard.controller';
-import { DashboardHttpService } from './infrastructure/services/dashboard-http.service';
+import { DashboardHttpService } from './infrastructure/services/dashboardHttp.service';
 
 @Module({
   controllers: [DashboardController],

@@ -1,10 +1,11 @@
-import { Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { ParseIdPipe } from '@/shared/infrastructure/interceptors/pipes/parseId.pipe';
+import { Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { EmitsChange } from '@/shared/infrastructure/interceptors/emits-change.decorator';
+import { EmitsChange } from '@/shared/infrastructure/interceptors/emitsChange.decorator';
 import { CandidatesQuery, ListSlotsQuery } from '../../application/dto/slots.dto';
-import { ManageOffersUseCase } from '../../application/use-cases/manage-offers.use-case';
-import { ListSlotsUseCase } from '../../application/use-cases/list-slots.use-case';
-import { GetCandidatesUseCase } from '../../application/use-cases/get-candidates.use-case';
+import { ManageOffersUseCase } from '../../application/useCases/manageOffers.useCase';
+import { ListSlotsUseCase } from '../../application/useCases/listSlots.useCase';
+import { GetCandidatesUseCase } from '../../application/useCases/getCandidates.useCase';
 
 @ApiTags('slots')
 @ApiBearerAuth()
@@ -24,23 +25,23 @@ export class SlotsController {
 
   @Get(':id/candidates')
   @ApiOperation({ summary: 'Who to offer the slot to first and why' })
-  candidates(@Param('id', ParseIntPipe) id: number, @Query() query: CandidatesQuery) {
+  candidates(@Param('id', ParseIdPipe) id: number, @Query() query: CandidatesQuery) {
     return this.getCandidates.execute(id, query.limit);
   }
 
   @EmitsChange({
     type: 'slot.offered',
-    data: (res, req) => ({ slotId: Number(req.params.id), patientId: res?.patientId }),
+    data: (response, request) => ({ slotId: Number(request.params.id), patientId: response?.patientId }),
   })
   @Post(':id/offers')
   @ApiOperation({ summary: 'Offers the slot to the first eligible person who has not received it yet' })
-  offer(@Param('id', ParseIntPipe) id: number) {
+  offer(@Param('id', ParseIdPipe) id: number) {
     return this.offers.offer(id);
   }
 
   @Get(':id/offers')
   @ApiOperation({ summary: 'Offer history of the slot: to whom, when and what they answered' })
-  history(@Param('id', ParseIntPipe) id: number) {
+  history(@Param('id', ParseIdPipe) id: number) {
     return this.offers.history(id);
   }
 }

@@ -1,13 +1,13 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
 import { Public } from '@/shared/infrastructure/interceptors/guards/public.decorator';
-import { CreateSessionBody } from '../../application/dto/create-session.body';
-import { CreateSessionUseCase } from '../../application/use-cases/create-session.use-case';
-import { RefreshSessionUseCase } from '../../application/use-cases/refresh-session.use-case';
-import { ListLoginUsersUseCase } from '../../application/use-cases/list-login-users.use-case';
+import { CreateSessionBody } from '../../application/dto/createSession.body';
+import { CreateSessionUseCase } from '../../application/useCases/createSession.useCase';
+import { RefreshSessionUseCase } from '../../application/useCases/refreshSession.useCase';
+import { ListLoginUsersUseCase } from '../../application/useCases/listLoginUsers.useCase';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -31,7 +31,7 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Checks a staff code and returns a signed token' })
   session(@Body() body: CreateSessionBody) {
-    return this.createSession.execute(body.userId, body.code);
+    return this.createSession.execute(body);
   }
 
   @Post('refresh')

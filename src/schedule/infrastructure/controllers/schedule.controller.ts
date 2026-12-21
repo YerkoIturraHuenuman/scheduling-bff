@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { GetScheduleQuery } from '../../application/dto/get-schedule.query';
-import { GetScheduleUseCase } from '../../application/use-cases/get-schedule.use-case';
+import { GetScheduleQuery } from '../../application/dto/getSchedule.query';
+import { GetScheduleUseCase } from '../../application/useCases/getSchedule.useCase';
 
 @ApiTags('schedule')
 @Controller('schedule')

@@ -13,7 +13,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SecurityModule } from './shared/infrastructure/config/security.module';
-import { BearerAuthGuard } from './shared/infrastructure/interceptors/guards/bearer-auth.guard';
+import { BearerAuthGuard } from './shared/infrastructure/interceptors/guards/bearerAuth.guard';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { HttpModule } from './shared/infrastructure/http/http.module';
 

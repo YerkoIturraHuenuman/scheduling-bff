@@ -2,7 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TokenPort } from '../../application/ports/token.port';
 import { Env } from '../config/env';
-import { UpstreamClient } from './upstream-client';
+import { UpstreamClient } from './upstreamClient';
 import { SCHEDULING_CLIENT, NOTIFICATIONS_CLIENT } from '../constants/http.module.constants';
 
 const create = (service: string, urlKey: 'CORE_SERVICE_URL' | 'NOTIFICATIONS_SERVICE_URL') => ({

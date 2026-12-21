@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ManageOffersUseCase } from './application/use-cases/manage-offers.use-case';
-import { ListSlotsUseCase } from './application/use-cases/list-slots.use-case';
-import { GetCandidatesUseCase } from './application/use-cases/get-candidates.use-case';
-import { SlotsServicePort } from './domain/ports/slots-service.port';
+import { ManageOffersUseCase } from './application/useCases/manageOffers.useCase';
+import { ListSlotsUseCase } from './application/useCases/listSlots.useCase';
+import { GetCandidatesUseCase } from './application/useCases/getCandidates.useCase';
+import { SlotsServicePort } from './domain/ports/slotsService.port';
 import { OffersController } from './infrastructure/controllers/offers.controller';
 import { SlotsController } from './infrastructure/controllers/slots.controller';
-import { SlotsHttpService } from './infrastructure/services/slots-http.service';
+import { SlotsHttpService } from './infrastructure/services/slotsHttp.service';
 
 @Module({
   controllers: [SlotsController, OffersController],

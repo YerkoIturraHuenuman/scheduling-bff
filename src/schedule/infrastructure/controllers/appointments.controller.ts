@@ -1,8 +1,8 @@
 import { Body, Controller, HttpCode, Param, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { EmitsChange } from '@/shared/infrastructure/interceptors/emits-change.decorator';
-import { ChangeStatusBody } from '../../application/dto/change-status.body';
-import { ChangeAppointmentStatusUseCase } from '../../application/use-cases/change-appointment-status.use-case';
+import { EmitsChange } from '@/shared/infrastructure/interceptors/emitsChange.decorator';
+import { ChangeStatusBody } from '../../application/dto/changeStatus.body';
+import { ChangeAppointmentStatusUseCase } from '../../application/useCases/changeAppointmentStatus.useCase';
 
 @ApiTags('appointments')
 @ApiBearerAuth()
@@ -12,7 +12,7 @@ export class AppointmentsController {
 
   @EmitsChange({
     type: 'appointment.status_changed',
-    data: (res, req) => ({ appointmentId: req.params.id, status: res.appointment?.status, slotReleased: Boolean(res.releasedSlot), releasedSlotId: res.releasedSlot?.id, releasedSlotStartsAt: res.releasedSlot?.startsAt }),
+    data: (response, request) => ({ appointmentId: request.params.id, status: response.appointment?.status, slotReleased: Boolean(response.releasedSlot), releasedSlotId: response.releasedSlot?.id, releasedSlotStartsAt: response.releasedSlot?.startsAt }),
   })
   @Patch(':id/status')
   @HttpCode(200)
