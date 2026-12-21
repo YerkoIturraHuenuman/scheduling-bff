@@ -6,8 +6,9 @@
 
 ```bash
 pnpm install
-cp .env.example .env
-pnpm start:dev
+pnpm bootstrap   # primera vez: .env
+pnpm keys        # genera las claves de sesión y las guarda en los .env
+pnpm dev         # cada vez que se inicia
 ```
 
 Queda en http://localhost:3003 (docs en `/docs`, con autenticación Bearer). El contenedor escucha en el puerto 4002.

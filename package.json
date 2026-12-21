@@ -10,7 +10,10 @@
     "start:dev": "nest start --watch",
     "lint": "tsc --noEmit -p tsconfig.json",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.config.js --coverage",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.e2e.config.js --runInBand --forceExit"
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.e2e.config.js --runInBand --forceExit",
+    "bootstrap": "[ -f .env ] || cp .env.example .env",
+    "dev": "nest start --watch",
+    "keys": "node scripts/generate-keys.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
